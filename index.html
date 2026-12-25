@@ -93,8 +93,9 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,var(--teal),va
   <span class="chip">صور</span><span class="chip">PDF</span><span class="chip">DOCX</span><span class="chip">XLSX وCSV</span><span class="chip">JSON</span><span class="chip">TXT وMD وHTML</span><span class="chip">ZIP</span><span class="chip">صوت</span><span class="chip">فيديو</span>
 </div>
 
-<p class="note">يدعم الصور PNG/JPG/WEBP/GIF/BMP/ICO/SVG، وPDF لكل صفحاته صورًا أو نصًا،
-وDOCX وXLSX وCSV وJSON وTXT وMD وHTML وZIP، والصوت والفيديو MP3/WAV/OGG/M4A/MP4/WEBM/MOV.<br>
+<p class="note">يدعم PDF وDOCX وODT وRTF وEPUB والعروض PPTX/ODP والصور بأنواعها وHEIC وTIFF،
+والجداول XLSX/CSV/TSV/JSON/XML، والأرشيف ZIP/RAR/7Z/TAR/GZ، والخطوط، والصوت والفيديو بأنواع كثيرة — وكل ملف يتحول لأوسع مخرجات ممكنة.
+جداول PDF المعقدة تُستخرج تقريبيًا بمواضع الكلمات وقد تحتاج مراجعة.<br>
 الملفات الكبيرة جدًا، خصوصًا الفيديو، تعتمد على ذاكرة جهازك.</p>
 </div>
 
@@ -110,6 +111,11 @@ const CDN={
  xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
  marked:'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js',
  lame:'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.all.min.js',
+ docxlib:'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
+ heic:'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+ utif:'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js',
+ opentype:'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js',
+ libarchive:'https://cdn.jsdelivr.net/npm/libarchive.js@1.3.0/main.min.js',
  ffmpeg:'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js',
  ffutil:'https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js',
  ffcore:'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
@@ -121,30 +127,39 @@ const ext=n=>(n.split('.').pop()||'').toLowerCase();
 const base=n=>n.replace(/\.[^.]+$/,'');
 const fmtSize=b=>b<1024?b+' بايت':b<1048576?(b/1024).toFixed(1)+' كيلوبايت':(b/1048576).toFixed(1)+' ميجابايت';
 function kind(f){const e=ext(f.name),t=f.type;
- if(['png','jpg','jpeg','webp','gif','bmp','ico','svg','avif'].includes(e)||t.startsWith('image/'))return'image';
+ if(['png','jpg','jpeg','webp','gif','bmp','ico','svg','avif','tif','tiff','heic','heif'].includes(e)||t.startsWith('image/'))return'image';
  if(e==='pdf'||t==='application/pdf')return'pdf';
  if(e==='docx')return'docx';
+ if(['odt','rtf','doc'].includes(e))return'doc';
+ if(['pptx','odp','ppt'].includes(e))return'pres';
+ if(e==='epub')return'epub';
  if(['xlsx','xls','ods'].includes(e))return'sheet';
- if(e==='csv')return'csv'; if(e==='json')return'json';
- if(['txt','md','markdown'].includes(e))return'text';
+ if(e==='csv')return'csv'; if(e==='tsv')return'tsv'; if(e==='json')return'json'; if(e==='xml')return'xml';
+ if(['txt','md','markdown','log','js','ts','css','py','java','c','cpp','h','cs','php','rb','go','rs','swift','kt','sh','sql','yml','yaml','ini','cfg','env'].includes(e))return'text';
  if(['html','htm'].includes(e))return'html';
- if(e==='zip')return'zip';
- if(['mp3','wav','ogg','m4a','aac','flac','opus'].includes(e)||t.startsWith('audio/'))return'audio';
- if(['mp4','webm','mov','mkv','avi','m4v'].includes(e)||t.startsWith('video/'))return'video';
+ if(['zip','rar','7z','tar','gz','tgz','bz2','xz'].includes(e))return'archive';
+ if(['ttf','otf','woff','woff2'].includes(e))return'font';
+ if(['mp3','wav','ogg','m4a','aac','flac','opus','wma','aiff','amr'].includes(e)||t.startsWith('audio/'))return'audio';
+ if(['mp4','webm','mov','mkv','avi','m4v','wmv','flv','3gp','mpg','mpeg'].includes(e)||t.startsWith('video/'))return'video';
  return'unknown'}
+const DOC_OUT=[['pdf','PDF'],['docx','Word DOCX'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['xlsx','Excel XLSX'],['csv','CSV'],['json','JSON'],['zip','ZIP (النص والصور المستخرجة)']];
 const OUTPUTS={
- image:[['png','PNG'],['jpg','JPG'],['webp','WEBP'],['bmp','BMP'],['ico','ICO'],['pdf','PDF']],
- pdf:[['png','صور PNG لكل الصفحات'],['jpg','صور JPG لكل الصفحات'],['txt','نص TXT لكل الصفحات']],
- docx:[['html','HTML'],['txt','نص TXT'],['pdf','PDF']],
- sheet:[['csv','CSV'],['json','JSON'],['html','HTML'],['xlsx','XLSX']],
- csv:[['xlsx','XLSX'],['json','JSON'],['html','HTML']],
- json:[['csv','CSV'],['xlsx','XLSX'],['txt','نص TXT']],
- text:[['html','HTML'],['pdf','PDF'],['md','Markdown'],['txt','نص TXT']],
- html:[['txt','نص TXT'],['md','Markdown'],['pdf','PDF']],
- zip:[['txt','قائمة الملفات داخل ZIP'],['extract','فك الضغط وتنزيل المحتوى']],
- audio:[['mp3','MP3'],['wav','WAV'],['ogg','OGG'],['m4a','M4A']],
- video:[['mp4','MP4'],['webm','WEBM'],['mov','MOV'],['gif','GIF متحرك'],['mp3','استخراج الصوت MP3'],['wav','استخراج الصوت WAV']],
- multi:[['pdf','دمج الصور في PDF واحد'],['zip','ضغط الكل في ZIP واحد']]
+ image:[['png','PNG'],['jpg','JPG'],['webp','WEBP'],['avif','AVIF'],['bmp','BMP'],['tiff','TIFF'],['ico','ICO'],['pdf','PDF'],['docx','Word DOCX (الصورة داخل مستند)'],['html','HTML (صفحة بالصورة)'],['zip','ZIP']],
+ pdf:[['xlsx','Excel XLSX (كل الصفحات)'],['docx','Word DOCX (كل الصفحات)'],['png','صور PNG لكل الصفحات'],['jpg','صور JPG لكل الصفحات'],['webp','صور WEBP لكل الصفحات'],['html','HTML'],['md','Markdown'],['csv','CSV'],['json','JSON'],['txt','نص TXT لكل الصفحات'],['pdfz','PDF مضغوط'],['split','فصل الصفحات PDF منفصلة ZIP'],['zip','ZIP (نص وصور كل صفحة)']],
+ docx:DOC_OUT, doc:DOC_OUT, epub:DOC_OUT,
+ pres:[['pdf','PDF (نص الشرائح)'],['docx','Word DOCX'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['xlsx','Excel XLSX'],['csv','CSV'],['json','JSON'],['zip','ZIP (النص والصور المستخرجة)']],
+ sheet:[['xlsx','XLSX'],['csv','CSV'],['tsv','TSV'],['json','JSON'],['xml','XML'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['pdf','PDF'],['docx','Word DOCX'],['zip','ZIP']],
+ csv:[['xlsx','XLSX'],['tsv','TSV'],['json','JSON'],['xml','XML'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['pdf','PDF'],['docx','Word DOCX']],
+ tsv:[['xlsx','XLSX'],['csv','CSV'],['json','JSON'],['xml','XML'],['html','HTML'],['md','Markdown'],['pdf','PDF'],['docx','Word DOCX']],
+ json:[['xlsx','XLSX'],['csv','CSV'],['tsv','TSV'],['xml','XML'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['pdf','PDF'],['docx','Word DOCX']],
+ xml:[['json','JSON'],['xlsx','XLSX'],['csv','CSV'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['pdf','PDF'],['docx','Word DOCX']],
+ text:[['pdf','PDF'],['docx','Word DOCX'],['html','HTML'],['md','Markdown'],['txt','نص TXT'],['epub','EPUB'],['xlsx','Excel XLSX'],['csv','CSV'],['json','JSON'],['zip','ZIP']],
+ html:[['pdf','PDF'],['docx','Word DOCX'],['md','Markdown'],['txt','نص TXT'],['epub','EPUB'],['xlsx','Excel XLSX'],['csv','CSV'],['json','JSON'],['zip','ZIP']],
+ archive:[['zip','ZIP'],['txt','قائمة الملفات داخل الأرشيف'],['extract','فك الضغط وتنزيل المحتوى']],
+ font:[['txt','معلومات الخط TXT'],['json','معلومات الخط JSON'],['html','HTML (معاينة الخط)'],['pdf','PDF (معاينة الخط)']],
+ audio:[['mp3','MP3'],['wav','WAV'],['ogg','OGG'],['m4a','M4A'],['aac','AAC'],['flac','FLAC'],['opus','OPUS'],['wma','WMA']],
+ video:[['mp4','MP4'],['webm','WEBM'],['mov','MOV'],['mkv','MKV'],['avi','AVI'],['wmv','WMV'],['flv','FLV'],['gif','GIF متحرك'],['mp3','استخراج الصوت MP3'],['wav','استخراج الصوت WAV'],['aac','استخراج الصوت AAC'],['flac','استخراج الصوت FLAC']],
+ multi:[['pdf','دمج في PDF واحد (صور أو PDF)'],['zip','ضغط الكل في ZIP واحد'],['tar','أرشيف TAR واحد']]
 };
 function setStatus(m,cls=''){const s=$('status');s.textContent=m;s.className='status '+cls}
 function showResult(blob,name){
@@ -294,7 +309,7 @@ async function convertDocx(f,out){
  const r=await mammoth.convertToHtml({arrayBuffer:buf});
  if(out==='html')return[blobText(htmlDoc(base(f.name),r.value),'text/html'),base(f.name)+'.html'];
  const tmp=document.createElement('div');tmp.innerHTML=r.value;
- return[await textToPdf(tmp.innerText,base(f.name)),base(f.name)+'.pdf'];
+ return[await textToPdf(tmp.innerText||tmp.textContent||'',base(f.name)),base(f.name)+'.pdf'];
 }
 async function readSheet(f){
  await load(CDN.xlsx);
@@ -343,7 +358,7 @@ async function convertText(f,out){
 }
 async function convertHtml(f,out){
  const t=await f.text();const doc=new DOMParser().parseFromString(t,'text/html');
- const text=doc.body?doc.body.innerText:t;
+ const text=doc.body?(doc.body.innerText||doc.body.textContent||''):t;
  if(out==='txt')return[blobText(text,'text/plain'),base(f.name)+'.txt'];
  if(out==='md')return[blobText(text,'text/markdown'),base(f.name)+'.md'];
  return[await textToPdf(text,base(f.name)),base(f.name)+'.pdf'];
@@ -404,6 +419,449 @@ async function convertMulti(out){
  return[await zip.generateAsync({type:'blob'}),'files.zip'];
 }
 
+/* ===== expanded converters v2 ===== */
+CDN.sevenzip='https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.umd.js';
+CDN.sevenwasm='https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm';
+const MIME_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MIME_DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+async function rowsToXlsx(rows,name){
+ await load(CDN.xlsx);const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows.length?rows:[['']]),'Sheet1');
+ return[new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:MIME_XLSX}),name];
+}
+function rowsToCsv(rows,delim=','){
+ const cell=v=>{const s=v==null?'':String(v);return delim===','&&/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s.replace(/[\t\n]/g,' ')};
+ return '\ufeff'+rows.map(r=>r.map(cell).join(delim)).join('\n');
+}
+function rowsToMd(rows){
+ if(!rows.length)return'';
+ const w=Math.max(...rows.map(r=>r.length));
+ const norm=rows.map(r=>Array.from({length:w},(_,i)=>String(r[i]??'').replace(/\|/g,'\\|').replace(/\n/g,' ')));
+ return '| '+norm[0].join(' | ')+' |\n| '+Array(w).fill('---').join(' | ')+' |\n'+norm.slice(1).map(r=>'| '+r.join(' | ')+' |').join('\n');
+}
+function rowsToHtml(rows,title){
+ const body='<h1>'+esc(title)+'</h1><table>'+rows.map((r,i)=>'<tr>'+r.map(c=>'<'+(i?'td':'th')+'>'+esc(String(c??''))+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';
+ return htmlDoc(title,body);
+}
+function rowsToXml(rows){
+ const head=rows[0]||[];const tag=s=>String(s||'col').replace(/[^\w\u0600-\u06FF-]/g,'_').replace(/^(\d)/,'c$1');
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<rows>\n'+rows.slice(1).map(r=>'  <row>'+r.map((c,i)=>'<'+tag(head[i]||('col'+(i+1)))+'>'+esc(String(c??''))+'</'+tag(head[i]||('col'+(i+1)))+'>').join('')+'</row>').join('\n')+'\n</rows>';
+}
+async function makeDocx(opts){
+ await load(CDN.docxlib);const D=docx;const children=[];
+ if(opts.title)children.push(new D.Paragraph({children:[new D.TextRun({text:opts.title,bold:true,size:36})],heading:D.HeadingLevel.HEADING_1}));
+ (opts.pages||[]).forEach((lines,pi)=>{
+   if(pi>0)children.push(new D.Paragraph({children:[new D.PageBreak()]}));
+   if(opts.pageTitles)children.push(new D.Paragraph({children:[new D.TextRun({text:'صفحة '+(pi+1),bold:true,size:28})],heading:D.HeadingLevel.HEADING_2}));
+   (Array.isArray(lines)?lines:String(lines).split('\n')).forEach(l=>children.push(new D.Paragraph({children:[new D.TextRun(String(l))]})));
+ });
+ if(opts.rows&&opts.rows.length){
+   children.push(new D.Table({rows:opts.rows.slice(0,2000).map(r=>new D.TableRow({children:r.map(c=>new D.TableCell({children:[new D.Paragraph(String(c??''))]}))}))}));
+ }
+ for(const img of (opts.images||[])){
+   try{children.push(new D.Paragraph({children:[new D.ImageRun({data:await img.blob.arrayBuffer(),transformation:{width:520,height:390}} )]}))}catch(e){}
+ }
+ const doc=new D.Document({sections:[{children:children.length?children:[new D.Paragraph('')]}]});
+ return D.Packer.toBlob(doc);
+}
+async function docxOut(opts,name){return[await makeDocx(opts),name]}
+function linesToRows(pages){
+ const rows=[['الصفحة','النص']];
+ pages.forEach((lines,i)=>(Array.isArray(lines)?lines:String(lines).split('\n')).forEach(l=>{if(String(l).trim())rows.push([i+1,String(l)])}));
+ return rows;
+}
+async function genericOut(data,out,f){
+ const pages=data.pages&&data.pages.length?data.pages:[data.text?data.text.split('\n'):[]];
+ const text=pages.map((l,i)=>'\n\n----- صفحة '+(i+1)+' -----\n'+(Array.isArray(l)?l.join('\n'):l)).join('').trim();
+ const rows=data.rows&&data.rows.length>1?data.rows:linesToRows(pages);
+ const b=base(f.name);
+ if(out==='txt')return[blobText(text,'text/plain'),b+'.txt'];
+ if(out==='md')return[blobText('# '+b+'\n\n'+pages.map((l,i)=>'## صفحة '+(i+1)+'\n\n'+(Array.isArray(l)?l.join('\n\n'):l)).join('\n\n'),'text/markdown'),b+'.md'];
+ if(out==='html')return[blobText(data.html?htmlDoc(b,data.html):htmlDoc(b,'<h1>'+esc(b)+'</h1>'+pages.map((l,i)=>'<h2>صفحة '+(i+1)+'</h2>'+(Array.isArray(l)?l:[l]).map(x=>'<p>'+esc(String(x))+'</p>').join('')).join('')),'text/html'),b+'.html'];
+ if(out==='json')return[blobText(JSON.stringify({file:f.name,pages:pages.map((l,i)=>({page:i+1,lines:Array.isArray(l)?l:String(l).split('\n'),text:Array.isArray(l)?l.join('\n'):String(l)})),rows},null,2),'application/json'),b+'.json'];
+ if(out==='csv')return[blobText(rowsToCsv(rows),'text/csv'),b+'.csv'];
+ if(out==='xlsx')return rowsToXlsx(rows,b+'.xlsx');
+ if(out==='docx')return docxOut({title:b,pages,pageTitles:pages.length>1,images:data.images},b+'.docx');
+ if(out==='pdf')return[await textToPdf(text,b),b+'.pdf'];
+ if(out==='zip'){
+   await load(CDN.jszip);const zip=new JSZip();
+   zip.file(b+'.txt',text);zip.file(b+'.md','# '+b+'\n\n'+text);
+   zip.file(b+'.json',JSON.stringify({pages:pages.map((l,i)=>({page:i+1,text:Array.isArray(l)?l.join('\n'):String(l)}))},null,2));
+   zip.file(b+'.csv',rowsToCsv(rows));
+   const[,,]=[];const x=await rowsToXlsx(rows,b+'.xlsx');zip.file(b+'.xlsx',x[0]);
+   zip.file(b+'.docx',await makeDocx({title:b,pages,pageTitles:pages.length>1,images:data.images}));
+   (data.images||[]).forEach((im,i)=>zip.file('images/'+(im.name||('image-'+(i+1)+'.png')),im.blob));
+   return[await zip.generateAsync({type:'blob'}),b+'.zip'];
+ }
+ throw new Error('صيغة غير مدعومة لهذا الملف.');
+}
+/* ---- PDF ---- */
+async function pdfOpen(f){await load(CDN.pdfjs);pdfjsLib.GlobalWorkerOptions.workerSrc=CDN.pdfworker;return pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise}
+async function pdfExtract(f){
+ const pdf=await pdfOpen(f);const prog=$('prog');prog.style.display='block';const pages=[];
+ for(let i=1;i<=pdf.numPages;i++){
+   const page=await pdf.getPage(i);const tc=await page.getTextContent();
+   const items=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str.trim(),x:x.transform[4],y:x.transform[5]}));
+   items.sort((a,b)=>b.y-a.y||a.x-b.x);
+   const rowObjs=[];
+   for(const it of items){
+     let r=rowObjs.find(r=>Math.abs(r.y-it.y)<3.5);
+     if(!r){r={y:it.y,cells:[]};rowObjs.push(r)}
+     r.cells.push(it);
+   }
+   const rows=rowObjs.map(r=>r.cells.sort((a,b)=>a.x-b.x).map(c=>c.s));
+   pages.push({page:i,rows,lines:rows.map(r=>r.join(' ')),text:rows.map(r=>r.join(' ')).join('\n')});
+   prog.value=i/pdf.numPages*100;setStatus('أقرأ الصفحة '+i+' من '+pdf.numPages+'…');
+ }
+ prog.style.display='none';return{pdf,pages};
+}
+async function pdfRenderBlob(pdf,i,scale,type,q){
+ const page=await pdf.getPage(i);const vp=page.getViewport({scale});
+ const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+ const ctx=c.getContext('2d');if(type==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)}
+ await page.render({canvasContext:ctx,viewport:vp}).promise;
+ const b=await canvasBlob(c,type,q);
+ if(!b)throw new Error('متصفحك ما يدعم إخراج هذي الصيغة، جرّب PNG أو JPG.');
+ return b;
+}
+async function convertPdf(f,out){
+ const b=base(f.name);const prog=$('prog');
+ if(['png','jpg','webp'].includes(out)){
+   const pdf=await pdfOpen(f);await load(CDN.jszip);const zip=new JSZip();let single=null;
+   prog.style.display='block';
+   for(let i=1;i<=pdf.numPages;i++){
+     const blob=await pdfRenderBlob(pdf,i,2,'image/'+(out==='jpg'?'jpeg':out),0.92);
+     if(pdf.numPages===1)single=blob;else zip.file(b+'-page-'+String(i).padStart(3,'0')+'.'+out,blob);
+     prog.value=i/pdf.numPages*100;setStatus('أحوّل الصفحة '+i+' من '+pdf.numPages+'…');
+   }
+   prog.style.display='none';
+   return single?[single,b+'.'+out]:[await zip.generateAsync({type:'blob'}),b+'-pages.zip'];
+ }
+ if(out==='split'){
+   await load(CDN.pdflib);await load(CDN.jszip);
+   const src=await PDFLib.PDFDocument.load(await f.arrayBuffer());const zip=new JSZip();
+   prog.style.display='block';
+   for(let i=0;i<src.getPageCount();i++){
+     const d=await PDFLib.PDFDocument.create();const[pg]=await d.copyPages(src,[i]);d.addPage(pg);
+     zip.file(b+'-page-'+String(i+1).padStart(3,'0')+'.pdf',await d.save());
+     prog.value=(i+1)/src.getPageCount()*100;setStatus('أفصل الصفحة '+(i+1)+' من '+src.getPageCount()+'…');
+   }
+   prog.style.display='none';return[await zip.generateAsync({type:'blob'}),b+'-split.zip'];
+ }
+ if(out==='pdfz'){
+   const pdf=await pdfOpen(f);await load(CDN.pdflib);
+   const doc=await PDFLib.PDFDocument.create();prog.style.display='block';
+   for(let i=1;i<=pdf.numPages;i++){
+     const page=await pdf.getPage(i);const vp=page.getViewport({scale:1});
+     const jpg=await pdfRenderBlob(pdf,i,1.4,'image/jpeg',0.62);
+     const img=await doc.embedJpg(await jpg.arrayBuffer());
+     const pg=doc.addPage([vp.width,vp.height]);pg.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
+     prog.value=i/pdf.numPages*100;setStatus('أضغط الصفحة '+i+' من '+pdf.numPages+'…');
+   }
+   prog.style.display='none';
+   return[new Blob([await doc.save()],{type:'application/pdf'}),b+'-compressed.pdf'];
+ }
+ const{pdf,pages}=await pdfExtract(f);
+ const maxCols=Math.max(1,...pages.flatMap(p=>p.rows.map(r=>r.length)));
+ const rows=[['الصفحة',...Array.from({length:maxCols},(_,i)=>'عمود '+(i+1))]];
+ pages.forEach(p=>p.rows.forEach(r=>rows.push([p.page,...r])));
+ const data={pages:pages.map(p=>p.lines),rows};
+ if(out==='zip'){
+   await load(CDN.jszip);const zip=new JSZip();
+   zip.file(b+'.txt',pages.map(p=>'----- صفحة '+p.page+' -----\n'+p.text).join('\n\n'));
+   zip.file(b+'.csv',rowsToCsv(rows));zip.file(b+'.json',JSON.stringify({pages},null,2));
+   const x=await rowsToXlsx(rows,b+'.xlsx');zip.file(b+'.xlsx',x[0]);
+   zip.file(b+'.docx',await makeDocx({title:b,pages:pages.map(p=>p.lines),pageTitles:true}));
+   prog.style.display='block';
+   for(let i=1;i<=pdf.numPages;i++){zip.file('pages/page-'+String(i).padStart(3,'0')+'.png',await pdfRenderBlob(pdf,i,1.6,'image/png'));prog.value=i/pdf.numPages*100;setStatus('أصوّر الصفحة '+i+' من '+pdf.numPages+'…')}
+   prog.style.display='none';return[await zip.generateAsync({type:'blob'}),b+'.zip'];
+ }
+ return genericOut(data,out,f);
+}
+/* ---- documents / presentations / epub ---- */
+function xmlTextLines(xml){
+ const doc=new DOMParser().parseFromString(xml,'text/xml');
+ const nodes=[...doc.querySelectorAll('p,h1,h2,h3,li')];
+ if(nodes.length)return nodes.map(n=>n.textContent.trim()).filter(Boolean);
+ const t=[...doc.getElementsByTagName('*')].filter(n=>!n.children.length&&n.textContent.trim()).map(n=>n.textContent.trim());
+ return t;
+}
+async function zipEntries(f){await load(CDN.jszip);const z=await JSZip.loadAsync(f);return{z,names:Object.keys(z.files).filter(n=>!z.files[n].dir)}}
+async function extractOfficeZip(f,k){
+ const{z,names}=await zipEntries(f);let pages=[],images=[];
+ const imgNames=names.filter(n=>/\.(png|jpe?g|gif|bmp|webp)$/i.test(n));
+ for(const n of imgNames)images.push({name:n.split('/').pop(),blob:await z.files[n].async('blob')});
+ if(k==='pres'){
+   const slides=names.filter(n=>/slides\/slide\d+\.xml$/.test(n)||/content\.xml$/.test(n)).sort();
+   for(const n of slides){const xml=await z.files[n].async('text');const doc=new DOMParser().parseFromString(xml,'text/xml');
+     const ts=[...doc.getElementsByTagName('*')].filter(x=>/(^|:)t$/.test(x.tagName)&&x.textContent.trim()).map(x=>x.textContent.trim());
+     pages.push(ts.length?ts:xmlTextLines(xml));}
+ }else if(k==='epub'){
+   const docs=names.filter(n=>/\.(xhtml|html|htm)$/i.test(n)).sort();
+   for(const n of docs){const html=await z.files[n].async('text');const d=new DOMParser().parseFromString(html,'text/html');
+     pages.push((d.body?(d.body.innerText||d.body.textContent||''):'').split('\n').map(x=>x.trim()).filter(Boolean));}
+ }else{
+   const main=names.find(n=>n==='content.xml')||names.find(n=>/document\.xml$/.test(n));
+   if(main)pages=[xmlTextLines(await z.files[main].async('text'))];
+ }
+ if(!pages.length)pages=[[]];
+ return{pages,images,rows:linesToRows(pages)};
+}
+function rtfToText(t){
+ return t.replace(/\\'([0-9a-f]{2})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)))
+  .replace(/\\u(-?\d+)\??/g,(m,n)=>String.fromCharCode(+n<0?+n+65536:+n))
+  .replace(/\\par[d]?\b/g,'\n').replace(/\\tab\b/g,'\t')
+  .replace(/\{\\\*[^}]*\}/g,'').replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]/g,'')
+  .replace(/\n{3,}/g,'\n\n').trim();
+}
+async function binaryStrings(f){
+ const buf=new Uint8Array(await f.arrayBuffer());let out=[];
+ // UTF-16LE runs
+ let cur='';
+ for(let i=0;i+1<buf.length;i+=2){const c=buf[i]|(buf[i+1]<<8);
+   if((c>=32&&c<0xD800)||(c>=0xE000&&c<0xFFFE))cur+=String.fromCharCode(c);
+   else{if(cur.trim().length>=4)out.push(cur.trim());cur=''}}
+ if(cur.trim().length>=4)out.push(cur.trim());
+ return out.filter(s=>/[\w\u0600-\u06FF]/.test(s));
+}
+async function extractDoc(f,k){
+ if(k==='docx'){
+   await load(CDN.mammoth);const buf=await f.arrayBuffer();
+   const html=(await mammoth.convertToHtml({arrayBuffer:buf})).value;
+   const tmp=document.createElement('div');tmp.innerHTML=html;
+   const lines=(tmp.innerText||tmp.textContent||'').split('\n').map(x=>x.trim()).filter(Boolean);
+   const tables=[...tmp.querySelectorAll('table')].map(t=>[...t.rows].map(r=>[...r.cells].map(c=>(c.innerText||c.textContent||'').trim())));
+   const rows=tables.length?tables.flat():linesToRows([lines]);
+   const images=[...tmp.querySelectorAll('img')].map((im,i)=>{const m=/^data:([^;]+);base64,(.*)$/.exec(im.src||'');
+     if(!m)return null;const bin=atob(m[2]);const arr=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)arr[j]=bin.charCodeAt(j);
+     return{name:'image-'+(i+1)+'.'+(m[1].split('/')[1]||'png'),blob:new Blob([arr],{type:m[1]})}}).filter(Boolean);
+   return{pages:[lines],rows,html,images};
+ }
+ if(['odt','odp','pptx','epub'].includes(ext(f.name))||k==='pres'||k==='epub')return extractOfficeZip(f,k);
+ if(ext(f.name)==='rtf'){const t=rtfToText(await f.text());return{pages:[t.split('\n')],rows:linesToRows([t.split('\n')])}}
+ const lines=await binaryStrings(f);
+ return{pages:[lines],rows:linesToRows([lines])};
+}
+async function convertDocKind(f,k,out){return genericOut(await extractDoc(f,k),out,f)}
+/* ---- tables ---- */
+async function getRows(f,k){
+ if(k==='sheet'||k==='csv'||k==='tsv'){
+   await load(CDN.xlsx);
+   const wb=k==='sheet'?XLSX.read(await f.arrayBuffer(),{type:'array'}):XLSX.read(await f.text(),{type:'string',FS:k==='tsv'?'\t':undefined});
+   const ws=wb.Sheets[wb.SheetNames[0]];
+   return XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).map(r=>r.map(c=>c==null?'':c));
+ }
+ if(k==='json'){
+   const data=JSON.parse(await f.text());const arr=Array.isArray(data)?data:[data];
+   if(arr.every(x=>Array.isArray(x)))return arr;
+   const keys=[...new Set(arr.flatMap(r=>r&&typeof r==='object'?Object.keys(r):['value']))];
+   return[keys,...arr.map(r=>keys.map(key=>r&&typeof r==='object'?(typeof r[key]==='object'?JSON.stringify(r[key]):r[key]??''):r))];
+ }
+ if(k==='xml'){
+   const doc=new DOMParser().parseFromString(await f.text(),'text/xml');
+   const root=doc.documentElement;const kids=[...root.children];
+   const groups={};kids.forEach(c=>{(groups[c.tagName]=groups[c.tagName]||[]).push(c)});
+   const repeated=Object.values(groups).sort((a,b)=>b.length-a.length)[0];
+   if(repeated&&repeated.length>1&&repeated[0].children.length){
+     const keys=[...new Set(repeated.flatMap(r=>[...r.children].map(c=>c.tagName)))];
+     return[keys,...repeated.map(r=>keys.map(key=>{const el=[...r.children].find(c=>c.tagName===key);return el?el.textContent.trim():''}))];
+   }
+   return[['العنصر','القيمة'],...[...doc.getElementsByTagName('*')].filter(n=>!n.children.length).map(n=>[n.tagName,n.textContent.trim()])];
+ }
+ throw new Error('صيغة جدول غير مدعومة.');
+}
+async function convertTable(f,k,out){
+ const rows=await getRows(f,k);const b=base(f.name);
+ if(out==='xlsx')return rowsToXlsx(rows,b+'.xlsx');
+ if(out==='csv')return[blobText(rowsToCsv(rows),'text/csv'),b+'.csv'];
+ if(out==='tsv')return[blobText(rowsToCsv(rows,'\t'),'text/tab-separated-values'),b+'.tsv'];
+ if(out==='json'){const head=rows[0]||[];return[blobText(JSON.stringify(rows.slice(1).map(r=>Object.fromEntries(head.map((h,i)=>[h||('col'+(i+1)),r[i]??'']))),null,2),'application/json'),b+'.json']}
+ if(out==='xml')return[blobText(rowsToXml(rows),'application/xml'),b+'.xml'];
+ if(out==='html')return[blobText(rowsToHtml(rows,b),'text/html'),b+'.html'];
+ if(out==='md')return[blobText(rowsToMd(rows),'text/markdown'),b+'.md'];
+ if(out==='txt')return[blobText(rows.map(r=>r.join('\t')).join('\n'),'text/plain'),b+'.txt'];
+ if(out==='pdf')return[await textToPdf(rows.map(r=>r.join(' | ')).join('\n'),b),b+'.pdf'];
+ if(out==='docx')return docxOut({title:b,rows},b+'.docx');
+ if(out==='zip'){await load(CDN.jszip);const zip=new JSZip();
+   zip.file(b+'.csv',rowsToCsv(rows));zip.file(b+'.md',rowsToMd(rows));zip.file(b+'.html',rowsToHtml(rows,b));
+   const x=await rowsToXlsx(rows,b+'.xlsx');zip.file(b+'.xlsx',x[0]);
+   return[await zip.generateAsync({type:'blob'}),b+'.zip']}
+ throw new Error('صيغة غير مدعومة لهذا الملف.');
+}
+/* ---- text / html / epub out ---- */
+async function makeEpub(title,text){
+ await load(CDN.jszip);const zip=new JSZip();
+ zip.file('mimetype','application/epub+zip',{compression:'STORE'});
+ zip.file('META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+ zip.file('OEBPS/content.opf','<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" unique-identifier="id" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:'+Date.now()+'</dc:identifier><dc:title>'+esc(title)+'</dc:title><dc:language>ar</dc:language></metadata><manifest><item id="c1" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>');
+ zip.file('OEBPS/chapter.xhtml','<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+esc(title)+'</title></head><body><h1>'+esc(title)+'</h1>'+text.split('\n').filter(Boolean).map(l=>'<p>'+esc(l)+'</p>').join('')+'</body></html>');
+ return zip.generateAsync({type:'blob',mimeType:'application/epub+zip'});
+}
+async function convertTextKind(f,k,out){
+ let text,html=null;
+ if(k==='html'){const t=await f.text();const d=new DOMParser().parseFromString(t,'text/html');text=d.body?(d.body.innerText||d.body.textContent||''):t;html=t}
+ else text=await f.text();
+ const b=base(f.name);const lines=text.split('\n');
+ if(out==='epub')return[await makeEpub(b,text),b+'.epub'];
+ if(out==='html'&&k!=='html'){await load(CDN.marked);const body=ext(f.name)==='txt'?'<pre style="white-space:pre-wrap">'+esc(text)+'</pre>':marked.parse(text);
+   return[blobText(htmlDoc(b,body),'text/html'),b+'.html']}
+ return genericOut({pages:[lines],rows:linesToRows([lines]),html},out,f);
+}
+/* ---- image extra ---- */
+async function imageBitmap(f){
+ const e=ext(f.name);
+ if(e==='heic'||e==='heif'){await load(CDN.heic);const out=await heic2any({blob:f,toType:'image/png'});return imageBitmap(new File([Array.isArray(out)?out[0]:out],'x.png',{type:'image/png'}))}
+ if(e==='tif'||e==='tiff'){await load(CDN.utif);const buf=await f.arrayBuffer();const ifds=UTIF.decode(buf);UTIF.decodeImage(buf,ifds[0]);
+   const rgba=UTIF.toRGBA8(ifds[0]);const c=document.createElement('canvas');c.width=ifds[0].width;c.height=ifds[0].height;
+   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),c.width,c.height),0,0);return c}
+ if(e==='svg'||f.type==='image/svg+xml'){
+   const url=URL.createObjectURL(f);const img=new Image();
+   await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+   const c=document.createElement('canvas');c.width=img.naturalWidth||1024;c.height=img.naturalHeight||1024;
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);return c;
+ }
+ const bmp=await createImageBitmap(f);
+ const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
+ c.getContext('2d').drawImage(bmp,0,0);return c;
+}
+async function canvasToTiff(c){
+ const ctx=c.getContext('2d'),w=c.width,h=c.height,data=ctx.getImageData(0,0,w,h).data;
+ const header=8,entries=9,ifdSize=2+entries*12+4,imgOff=header+ifdSize+6;
+ const buf=new ArrayBuffer(imgOff+w*h*3),v=new DataView(buf),u=new Uint8Array(buf);
+ u[0]=0x49;u[1]=0x49;v.setUint16(2,42,true);v.setUint32(4,header,true);v.setUint16(header,entries,true);
+ const ent=(i,tag,type,count,val)=>{const o=header+2+i*12;v.setUint16(o,tag,true);v.setUint16(o+2,type,true);v.setUint32(o+4,count,true);v.setUint32(o+8,val,true)};
+ ent(0,256,4,1,w);ent(1,257,4,1,h);ent(2,258,3,3,header+ifdSize);ent(3,259,3,1,1);ent(4,262,3,1,2);
+ ent(5,273,4,1,imgOff);ent(6,277,3,1,3);ent(7,278,4,1,h);ent(8,279,4,1,w*h*3);
+ const bps=header+ifdSize;v.setUint16(bps,8,true);v.setUint16(bps+2,8,true);v.setUint16(bps+4,8,true);
+ for(let i=0;i<w*h;i++){u[imgOff+i*3]=data[i*4];u[imgOff+i*3+1]=data[i*4+1];u[imgOff+i*3+2]=data[i*4+2]}
+ return new Blob([buf],{type:'image/tiff'});
+}
+async function convertImage(f,out){
+ const c=await imageBitmap(f);const b=base(f.name);
+ if(out==='pdf')return[await imagesToPdf([f]),b+'.pdf'];
+ if(out==='bmp')return[await canvasToBmp(c),b+'.bmp'];
+ if(out==='ico')return[await canvasToIco(c),b+'.ico'];
+ if(out==='tiff')return[await canvasToTiff(c),b+'.tiff'];
+ if(out==='docx'){const png=await canvasBlob(c,'image/png');return docxOut({title:b,images:[{name:b+'.png',blob:png}]},b+'.docx')}
+ if(out==='html'){const png=await canvasBlob(c,'image/png');const buf=new Uint8Array(await png.arrayBuffer());let bin='';buf.forEach(x=>bin+=String.fromCharCode(x));
+   return[blobText(htmlDoc(b,'<h1>'+esc(b)+'</h1><img style="max-width:100%" src="data:image/png;base64,'+btoa(bin)+'">'),'text/html'),b+'.html']}
+ if(out==='zip'){await load(CDN.jszip);const zip=new JSZip();zip.file(b+'.png',await canvasBlob(c,'image/png'));zip.file(f.name,f);
+   return[await zip.generateAsync({type:'blob'}),b+'.zip']}
+ const mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp',avif:'image/avif'}[out];
+ if(out==='jpg'||out==='avif'){const ctx=c.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)}
+ const blob=await canvasBlob(c,mime,0.92);
+ if(!blob||(out==='avif'&&blob.type!=='image/avif'))throw new Error('متصفحك ما يدعم إخراج AVIF، جرّب WEBP أو PNG.');
+ return[blob,b+'.'+out];
+}
+/* ---- archive ---- */
+async function sevenExtract(f){
+ await load(CDN.sevenzip);
+ const z=await SevenZip({locateFile:()=>CDN.sevenwasm,print:()=>{},printErr:()=>{}});
+ z.FS.writeFile('in.'+ext(f.name),new Uint8Array(await f.arrayBuffer()));
+ z.FS.mkdir('out');
+ const code=z.callMain(['x','in.'+ext(f.name),'-oout','-y']);
+ const entries=[];
+ const walk=dir=>{for(const n of z.FS.readdir(dir)){if(n==='.'||n==='..')continue;const path=dir+'/'+n;
+   try{const st=z.FS.stat(path);if(z.FS.isDir(st.mode))walk(path);else entries.push({name:path.slice(4),blob:new Blob([z.FS.readFile(path)])})}catch(e){}}};
+ walk('out');
+ if(!entries.length)throw new Error('ما قدرنا نفك هذا الأرشيف، يمكن محمي بكلمة مرور أو صيغته غير مدعومة.');
+ return entries;
+}
+async function archiveEntries(f){
+ const e=ext(f.name);
+ if(e==='zip'){const{z,names}=await zipEntries(f);const out=[];
+   for(const n of names)out.push({name:n,blob:await z.files[n].async('blob')});return out}
+ if(e==='gz'&&!f.name.toLowerCase().endsWith('.tar.gz')&&typeof DecompressionStream!=='undefined'&&Blob.prototype.stream){
+   const stream=new Blob([await f.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'));
+   return[{name:base(f.name),blob:await new Response(stream).blob()}];
+ }
+ return sevenExtract(f);
+}
+async function convertArchive(f,out){
+ const entries=await archiveEntries(f);const b=base(f.name);
+ if(out==='txt')return[blobText(entries.map(e=>e.name+' — '+fmtSize(e.blob.size)).join('\n'),'text/plain'),b+'-list.txt'];
+ if(out==='extract'&&entries.length===1)return[entries[0].blob,entries[0].name.split('/').pop()];
+ await load(CDN.jszip);const zip=new JSZip();
+ entries.forEach(e=>zip.file(e.name,e.blob));
+ return[await zip.generateAsync({type:'blob'}),out==='extract'?b+'-extracted.zip':b+'.zip'];
+}
+function tarBlob(list){
+ const enc=new TextEncoder();const chunks=[];
+ for(const f of list){
+   const data=f.data;const header=new Uint8Array(512);
+   header.set(enc.encode(f.name.slice(0,100)),0);
+   const put=(off,len,str)=>header.set(enc.encode(str.padStart(len-1,'0')+'\0'),off);
+   put(100,8,'644');put(108,8,'0');put(116,8,'0');put(124,12,data.length.toString(8));put(136,12,Math.floor(Date.now()/1000).toString(8));
+   header.fill(32,148,156);header[156]=48;header.set(enc.encode('ustar\0'),257);
+   let sum=0;header.forEach(x=>sum+=x);header.set(enc.encode(sum.toString(8).padStart(6,'0')+'\0 '),148);
+   chunks.push(header,data);const pad=(512-data.length%512)%512;if(pad)chunks.push(new Uint8Array(pad));
+ }
+ chunks.push(new Uint8Array(1024));
+ return new Blob(chunks,{type:'application/x-tar'});
+}
+/* ---- font ---- */
+async function convertFont(f,out){
+ await load(CDN.opentype);
+ const font=opentype.parse(await f.arrayBuffer());
+ const names={};for(const k in (font.names||{})){const v=font.names[k];names[k]=v.en||Object.values(v)[0]}
+ const info={file:f.name,family:names.fontFamily,fullName:names.fullName,version:names.version,designer:names.designer,copyright:names.copyright,glyphs:font.glyphs.length,unitsPerEm:font.unitsPerEm};
+ const b=base(f.name);const text=Object.entries(info).map(([k,v])=>k+': '+(v??'')).join('\n');
+ if(out==='txt')return[blobText(text,'text/plain'),b+'-info.txt'];
+ if(out==='json')return[blobText(JSON.stringify(info,null,2),'application/json'),b+'-info.json'];
+ if(out==='pdf')return[await textToPdf(text+'\n\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789\nأبجد هوز حطي كلمن سعفص قرشت',b),b+'.pdf'];
+ const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode(...buf.subarray(i,i+8192));
+ const mime=ext(f.name)==='woff2'?'font/woff2':ext(f.name)==='woff'?'font/woff':'font/ttf';
+ return[blobText('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(b)+'</title><style>@font-face{font-family:preview;src:url(data:'+mime+';base64,'+btoa(bin)+')}body{font-family:preview,system-ui;padding:24px}.big{font-size:56px;line-height:1.6}</style></head><body><h1>'+esc(b)+'</h1><p class="big">أبجد هوز حطي كلمن<br>ABCDEFGHIJKLM<br>abcdefghijklm<br>0123456789</p><pre>'+esc(text)+'</pre></body></html>','text/html'),b+'.html'];
+}
+/* ---- media extra ---- */
+async function convertMedia(f,out){
+ const ff=await getFfmpeg();
+ const inName='input.'+(ext(f.name)||'bin'),outName='output.'+out;
+ await ff.writeFile(inName,new Uint8Array(await f.arrayBuffer()));
+ let args;
+ if(out==='gif')args=['-i',inName,'-vf','fps=12,scale=480:-1:flags=lanczos','-loop','0',outName];
+ else if(out==='mp3')args=['-i',inName,'-vn','-codec:a','libmp3lame','-q:a','2',outName];
+ else if(out==='wav')args=['-i',inName,'-vn',outName];
+ else if(out==='ogg'||out==='opus')args=['-i',inName,'-vn','-codec:a','libopus','-b:a','128k',outName];
+ else if(out==='m4a'||out==='aac')args=['-i',inName,'-vn','-codec:a','aac','-b:a','192k',outName];
+ else if(out==='flac')args=['-i',inName,'-vn','-codec:a','flac',outName];
+ else if(out==='wma')args=['-i',inName,'-vn','-codec:a','wmav2','-b:a','128k',outName];
+ else if(out==='webm')args=['-i',inName,'-codec:v','libvpx-vp9','-b:v','1M','-codec:a','libopus',outName];
+ else if(out==='avi')args=['-i',inName,'-codec:v','mpeg4','-q:v','5','-codec:a','libmp3lame',outName];
+ else if(out==='wmv')args=['-i',inName,'-codec:v','wmv2','-b:v','1M','-codec:a','wmav2',outName];
+ else if(out==='flv')args=['-i',inName,'-codec:v','flv','-b:v','1M','-codec:a','libmp3lame',outName];
+ else if(out==='mkv')args=['-i',inName,'-codec','copy',outName];
+ else args=['-i',inName,'-codec:v','libx264','-preset','veryfast','-crf','23','-codec:a','aac',outName];
+ setStatus('جاري التحويل، الفيديو الكبير ياخذ وقت…');
+ let code=await ff.exec(args);
+ if(code!==0&&out==='mkv')code=await ff.exec(['-i',inName,'-codec:v','libx264','-preset','veryfast','-crf','23','-codec:a','aac',outName]);
+ $('prog').style.display='none';
+ if(code!==0)throw new Error('ما قدرنا نحوّل هذا الملف، يمكن صيغته الداخلية غير مدعومة أو حجمه أكبر من ذاكرة الجهاز.');
+ const data=await ff.readFile(outName);
+ const mime={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/opus',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac',wma:'audio/x-ms-wma',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',mkv:'video/x-matroska',avi:'video/x-msvideo',wmv:'video/x-ms-wmv',flv:'video/x-flv',gif:'image/gif'}[out];
+ return[new Blob([data.buffer],{type:mime}),base(f.name)+'.'+out];
+}
+/* ---- multi ---- */
+async function convertMulti(out){
+ if(out==='tar'){
+   const list=[];for(const f of files)list.push({name:f.name,data:new Uint8Array(await f.arrayBuffer())});
+   return[tarBlob(list),'files.tar'];
+ }
+ if(out==='pdf'){
+   if(files.every(f=>kind(f)==='pdf')){
+     await load(CDN.pdflib);const doc=await PDFLib.PDFDocument.create();
+     for(const f of files){const src=await PDFLib.PDFDocument.load(await f.arrayBuffer());
+       (await doc.copyPages(src,src.getPageIndices())).forEach(p=>doc.addPage(p))}
+     return[new Blob([await doc.save()],{type:'application/pdf'}),'merged.pdf'];
+   }
+   if(files.every(f=>kind(f)==='image'))return[await imagesToPdf(files),'merged.pdf'];
+   throw new Error('الدمج في PDF يشتغل على صور كلها أو PDF كلها. اختر ZIP لبقية الملفات.');
+ }
+ await load(CDN.jszip);const zip=new JSZip();
+ files.forEach(f=>zip.file(f.name,f));
+ return[await zip.generateAsync({type:'blob'}),'files.zip'];
+}
+
 $('convert').onclick=async()=>{
  const out=$('format').value;const btn=$('convert');
  btn.disabled=true;$('result').style.display='none';setStatus('جاري التحويل…');
@@ -414,13 +872,11 @@ $('convert').onclick=async()=>{
      const f=files[0],k=kind(f);
      if(k==='image')[blob,name]=await convertImage(f,out);
      else if(k==='pdf')[blob,name]=await convertPdf(f,out);
-     else if(k==='docx')[blob,name]=await convertDocx(f,out);
-     else if(k==='sheet')[blob,name]=await convertSheet(f,out);
-     else if(k==='csv')[blob,name]=await convertCsv(f,out);
-     else if(k==='json')[blob,name]=await convertJson(f,out);
-     else if(k==='text')[blob,name]=await convertText(f,out);
-     else if(k==='html')[blob,name]=await convertHtml(f,out);
-     else if(k==='zip')[blob,name]=await convertZip(f,out);
+     else if(['docx','doc','pres','epub'].includes(k))[blob,name]=await convertDocKind(f,k,out);
+     else if(['sheet','csv','tsv','json','xml'].includes(k))[blob,name]=await convertTable(f,k,out);
+     else if(k==='text'||k==='html')[blob,name]=await convertTextKind(f,k,out);
+     else if(k==='archive')[blob,name]=await convertArchive(f,out);
+     else if(k==='font')[blob,name]=await convertFont(f,out);
      else if(k==='audio'||k==='video')[blob,name]=await convertMedia(f,out);
      else throw new Error('هذي الصيغة غير مدعومة.');
    }

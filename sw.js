@@ -1,7 +1,7 @@
 // محوّل الملفات — service worker
 // يخزّن واجهة الموقع للعمل دون اتصال بعد أول زيارة.
 // مكتبات CDN وffmpeg.wasm: شبكة أولًا ثم كاش، حتى لا تنكسر التحديثات ولا التحميل.
-const CACHE = 'file-converter-v1';
+const CACHE = 'file-converter-v2';
 const SHELL = [
   './',
   './index.html',
