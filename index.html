@@ -2,53 +2,98 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>محوّل الملفات — من أي نوع لأي نوع</title>
 <meta name="description" content="حوّل الصور وPDF والمستندات والجداول والصوت والفيديو من متصفحك مباشرة، بدون رفع ملفاتك لأي خادم وبدون حد للصفحات.">
+<meta name="theme-color" content="#0b1440">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="محوّل الملفات">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh}
-.wrap{max-width:640px;margin:0 auto;padding:28px 18px 48px}
-h1{font-size:32px;margin:8px 0 6px;text-align:center}
-.sub{text-align:center;color:#94a3b8;margin:0 0 24px;line-height:1.8}
-.drop{border:2px dashed #334155;border-radius:20px;padding:38px 18px;text-align:center;background:#1e293b;cursor:pointer;transition:.2s}
-.drop.over{border-color:#38bdf8;background:#0c2a3f}
-.drop .big{font-size:46px}.drop p{margin:10px 0 4px;font-size:19px;font-weight:700}.drop small{color:#94a3b8}
-.fileinfo{display:none;margin-top:16px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:14px 16px;line-height:1.9;word-break:break-all}
-label{display:block;margin:20px 0 8px;font-weight:700}
-select{width:100%;padding:15px;font-size:18px;border-radius:14px;border:1px solid #334155;background:#1e293b;color:#f1f5f9}
-button{width:100%;margin-top:20px;padding:17px;font-size:20px;font-weight:800;border:0;border-radius:16px;background:#0284c7;color:#fff;cursor:pointer}
-button:disabled{background:#334155;color:#94a3b8;cursor:not-allowed}
-.status{margin-top:16px;text-align:center;line-height:1.9;color:#cbd5e1;white-space:pre-line}
-.status.err{color:#fca5a5}.status.ok{color:#86efac}
+:root{--bg:#070d2b;--bg2:#0b1440;--card:#111a4d;--card2:#16205c;--line:#26337a;--text:#f4f6ff;--muted:#a5aee0;--teal:#14b8a6;--teal2:#2dd4bf;--amber:#f5a623;--ok:#4ade80;--err:#fca5a5;--shadow:0 18px 44px rgba(2,6,30,.5)}
+html[data-theme="light"]{--bg:#eef1fb;--bg2:#e2e8fb;--card:#ffffff;--card2:#f4f6ff;--line:#ccd4f2;--text:#141b45;--muted:#5a6396;--shadow:0 18px 40px rgba(30,40,110,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--text);min-height:100vh;background:radial-gradient(900px 520px at 85% -10%,rgba(20,184,166,.32),transparent 60%),radial-gradient(800px 520px at 5% 0%,rgba(245,166,35,.18),transparent 55%),linear-gradient(180deg,var(--bg2),var(--bg))}
+.wrap{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px;padding:6px 2px 18px}
+header img{width:58px;height:58px;border-radius:16px;box-shadow:var(--shadow)}
+header h1{font-size:26px;margin:0;line-height:1.25}
+header p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.7}
+.spacer{flex:1}
+.iconbtn{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:19px;cursor:pointer;flex:none}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:26px;padding:18px;box-shadow:var(--shadow)}
+.drop{border:2px dashed var(--line);border-radius:22px;padding:36px 16px;text-align:center;cursor:pointer;transition:.18s;background:rgba(20,184,166,.05)}
+.drop:active{transform:scale(.995)}
+.drop.over{border-color:var(--teal2);background:rgba(20,184,166,.16)}
+.drop .big{width:74px;height:74px;margin:0 auto 12px;border-radius:22px;display:grid;place-items:center;font-size:36px;background:linear-gradient(140deg,var(--teal),#0e7c86);box-shadow:0 12px 28px rgba(20,184,166,.35)}
+.drop p{margin:0 0 5px;font-size:20px;font-weight:800}
+.drop small{color:var(--muted);line-height:1.8;display:block}
+.fileinfo{display:none;margin-top:14px;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:13px 15px;line-height:1.9;word-break:break-all;font-size:15px}
+label{display:block;margin:20px 2px 8px;font-weight:800;font-size:16px}
+select{width:100%;padding:16px;font-size:18px;border-radius:16px;border:1px solid var(--line);background:var(--card2);color:var(--text);appearance:none}
+button.main{width:100%;margin-top:18px;padding:18px;font-size:20px;font-weight:900;border:0;border-radius:18px;background:linear-gradient(135deg,var(--amber),#f07f13);color:#241300;cursor:pointer;box-shadow:0 14px 30px rgba(245,166,35,.32);transition:.15s}
+button.main:active{transform:scale(.985)}
+button.main:disabled{background:var(--card2);color:var(--muted);box-shadow:none;cursor:not-allowed}
+progress{width:100%;height:12px;margin-top:16px;display:none;appearance:none}
+progress::-webkit-progress-bar{background:var(--card2);border-radius:99px}
+progress::-webkit-progress-value{background:linear-gradient(90deg,var(--teal),var(--teal2));border-radius:99px}
+.status{margin-top:14px;text-align:center;line-height:1.9;color:var(--muted);white-space:pre-line;font-size:15px}
+.status.err{color:var(--err)}.status.ok{color:var(--ok);font-weight:700}
 .result{display:none;margin-top:16px;text-align:center}
-.result a{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;font-weight:800;font-size:19px;padding:15px 26px;border-radius:16px}
-.note{margin-top:28px;color:#64748b;font-size:14px;line-height:2;text-align:center}
-progress{width:100%;height:14px;margin-top:14px;display:none}
+.result a{display:block;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;text-decoration:none;font-weight:900;font-size:19px;padding:17px 22px;border-radius:18px;box-shadow:0 14px 30px rgba(34,197,94,.3)}
+.install{display:none;margin-top:16px;width:100%;padding:15px;font-size:17px;font-weight:800;border-radius:16px;border:1px solid var(--teal);background:rgba(20,184,166,.12);color:var(--text);cursor:pointer}
+.ioshint{display:none;margin-top:14px;text-align:center;color:var(--muted);font-size:14px;line-height:1.9}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;justify-content:center}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:700}
+.note{margin-top:20px;color:var(--muted);font-size:13.5px;line-height:2;text-align:center}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.feat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 8px;text-align:center;font-size:13px;color:var(--muted);line-height:1.7}
+.feat b{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
+@media(max-width:380px){header h1{font-size:23px}.feats{grid-template-columns:1fr 1fr 1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>🔄 محوّل الملفات</h1>
-<p class="sub">من أي نوع لأي نوع، وبدون حد للصفحات.<br>التحويل يتم على جهازك مباشرة، وملفاتك ما تنرفع لأي خادم.</p>
+<header>
+  <img src="icon-192.png" alt="أيقونة محوّل الملفات">
+  <div><h1>محوّل الملفات</h1><p>من أي نوع لأي نوع، وبدون حد للصفحات</p></div>
+  <div class="spacer"></div>
+  <button class="iconbtn" id="themeBtn" aria-label="تبديل الوضع الداكن والفاتح">◐</button>
+</header>
 
-<div class="drop" id="drop">
-  <div class="big">📁</div>
-  <p>اضغط لاختيار ملف</p>
-  <small>أو اسحب الملف وأفلته هنا — تقدر تختار أكثر من ملف لدمجها في PDF أو ZIP</small>
-  <input type="file" id="file" multiple hidden>
+<div class="card">
+  <div class="drop" id="drop">
+    <div class="big">⇄</div>
+    <p>اضغط لاختيار ملف</p>
+    <small>أو اسحب الملف وأفلته هنا<br>تقدر تختار أكثر من ملف لدمجها في PDF أو ZIP</small>
+    <input type="file" id="file" multiple hidden>
+  </div>
+  <div class="fileinfo" id="fileinfo"></div>
+  <label for="format">حوّل إلى:</label>
+  <select id="format" disabled><option>اختر ملف أولًا</option></select>
+  <button class="main" id="convert" disabled>حوّل الآن</button>
+  <progress id="prog" max="100" value="0"></progress>
+  <div class="status" id="status"></div>
+  <div class="result" id="result"></div>
+  <button class="install" id="installBtn">📲 ثبّت التطبيق على جوالك</button>
+  <p class="ioshint" id="iosHint">للتثبيت على آيفون: افتح الموقع في سفاري، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».</p>
 </div>
 
-<div class="fileinfo" id="fileinfo"></div>
+<div class="feats">
+  <div class="feat"><b>🔒 خصوصية</b>التحويل على جهازك، بلا رفع لأي خادم</div>
+  <div class="feat"><b>📄 بلا حد صفحات</b>PDF كامل بكل صفحاته</div>
+  <div class="feat"><b>📴 يعمل دون اتصال</b>بعد أول زيارة، كتطبيق مثبّت</div>
+</div>
 
-<label for="format">حوّل إلى:</label>
-<select id="format" disabled><option>اختر ملف أولًا</option></select>
+<div class="chips">
+  <span class="chip">صور</span><span class="chip">PDF</span><span class="chip">DOCX</span><span class="chip">XLSX وCSV</span><span class="chip">JSON</span><span class="chip">TXT وMD وHTML</span><span class="chip">ZIP</span><span class="chip">صوت</span><span class="chip">فيديو</span>
+</div>
 
-<button id="convert" disabled>حوّل الآن</button>
-<progress id="prog" max="100" value="0"></progress>
-<div class="status" id="status"></div>
-<div class="result" id="result"></div>
-
-<p class="note">يدعم: الصور PNG/JPG/WEBP/GIF/BMP/ICO/SVG، وPDF لكل صفحاته صورًا أو نصًا،
+<p class="note">يدعم الصور PNG/JPG/WEBP/GIF/BMP/ICO/SVG، وPDF لكل صفحاته صورًا أو نصًا،
 وDOCX وXLSX وCSV وJSON وTXT وMD وHTML وZIP، والصوت والفيديو MP3/WAV/OGG/M4A/MP4/WEBM/MOV.<br>
 الملفات الكبيرة جدًا، خصوصًا الفيديو، تعتمد على ذاكرة جهازك.</p>
 </div>
@@ -383,6 +428,20 @@ $('convert').onclick=async()=>{
  }catch(e){console.error(e);setStatus(e.message||'صار خطأ أثناء التحويل، جرّب صيغة ثانية.','err')}
  btn.disabled=false;$('prog').style.display='none';
 };
+</script>
+
+<script>
+// الوضع الداكن/الفاتح
+(function(){var t=localStorage.getItem('fc-theme');if(t)document.documentElement.dataset.theme=t;
+document.getElementById('themeBtn').onclick=function(){var n=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=n;localStorage.setItem('fc-theme',n)};})();
+// PWA: service worker + install prompt
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;document.getElementById('installBtn').style.display='block'});
+document.getElementById('installBtn').onclick=async function(){if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;this.style.display='none'};
+window.addEventListener('appinstalled',function(){document.getElementById('installBtn').style.display='none'});
+(function(){var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(ios&&!standalone)document.getElementById('iosHint').style.display='block';})();
 </script>
 </body>
 </html>
