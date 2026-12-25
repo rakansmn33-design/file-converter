@@ -335,7 +335,7 @@ async function convertCsv(f,out){
 }
 function toCsv(rows){
  const keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];
- const cell=v=>{const s=v==null?'':String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const cell=v=>{const s=fmtCell(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  return '\ufeff'+[keys.join(','),...rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\n');
 }
 async function convertJson(f,out){
@@ -424,28 +424,44 @@ CDN.sevenzip='https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.umd.js';
 CDN.sevenwasm='https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm';
 const MIME_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MIME_DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-async function rowsToXlsx(rows,name){
+function fmtCell(v){
+ if(v instanceof Date)return String(v.getDate()).padStart(2,'0')+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+v.getFullYear();
+ return v==null?'':String(v);
+}
+async function rowsToXlsx(rows,name,opts={}){
  await load(CDN.xlsx);const wb=XLSX.utils.book_new();
- XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows.length?rows:[['']]),'Sheet1');
- return[new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:MIME_XLSX}),name];
+ const ws=XLSX.utils.aoa_to_sheet(rows.length?rows:[['']]);
+ rows.forEach((r,ri)=>r.forEach((v,ci)=>{
+   if(v instanceof Date){const c=ws[XLSX.utils.encode_cell({r:ri,c:ci})];if(c)c.z='dd-mm-yyyy'}
+ }));
+ const ncols=Math.max(1,...rows.map(r=>r.length));
+ ws['!cols']=Array.from({length:ncols},(_,i)=>{
+   let w=10;rows.slice(0,400).forEach(r=>{w=Math.max(w,Math.min(42,fmtCell(r[i]).length+2))});
+   return{wch:w};
+ });
+ if(opts.filter&&rows.length>1)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:ncols-1}})};
+ if(opts.rtl)wb.Workbook={Views:[{RTL:true}]};
+ XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+ const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array',cellDates:true})],{type:MIME_XLSX});
+ return[blob,name];
 }
 function rowsToCsv(rows,delim=','){
- const cell=v=>{const s=v==null?'':String(v);return delim===','&&/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s.replace(/[\t\n]/g,' ')};
+ const cell=v=>{const s=fmtCell(v);return delim===','&&/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s.replace(/[\t\n]/g,' ')};
  return '\ufeff'+rows.map(r=>r.map(cell).join(delim)).join('\n');
 }
 function rowsToMd(rows){
  if(!rows.length)return'';
  const w=Math.max(...rows.map(r=>r.length));
- const norm=rows.map(r=>Array.from({length:w},(_,i)=>String(r[i]??'').replace(/\|/g,'\\|').replace(/\n/g,' ')));
+ const norm=rows.map(r=>Array.from({length:w},(_,i)=>fmtCell(r[i]).replace(/\|/g,'\\|').replace(/\n/g,' ')));
  return '| '+norm[0].join(' | ')+' |\n| '+Array(w).fill('---').join(' | ')+' |\n'+norm.slice(1).map(r=>'| '+r.join(' | ')+' |').join('\n');
 }
 function rowsToHtml(rows,title){
- const body='<h1>'+esc(title)+'</h1><table>'+rows.map((r,i)=>'<tr>'+r.map(c=>'<'+(i?'td':'th')+'>'+esc(String(c??''))+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';
+ const body='<h1>'+esc(title)+'</h1><table>'+rows.map((r,i)=>'<tr>'+r.map(c=>'<'+(i?'td':'th')+'>'+esc(fmtCell(c))+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';
  return htmlDoc(title,body);
 }
 function rowsToXml(rows){
  const head=rows[0]||[];const tag=s=>String(s||'col').replace(/[^\w\u0600-\u06FF-]/g,'_').replace(/^(\d)/,'c$1');
- return '<?xml version="1.0" encoding="UTF-8"?>\n<rows>\n'+rows.slice(1).map(r=>'  <row>'+r.map((c,i)=>'<'+tag(head[i]||('col'+(i+1)))+'>'+esc(String(c??''))+'</'+tag(head[i]||('col'+(i+1)))+'>').join('')+'</row>').join('\n')+'\n</rows>';
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<rows>\n'+rows.slice(1).map(r=>'  <row>'+r.map((c,i)=>'<'+tag(head[i]||('col'+(i+1)))+'>'+esc(fmtCell(c))+'</'+tag(head[i]||('col'+(i+1)))+'>').join('')+'</row>').join('\n')+'\n</rows>';
 }
 async function makeDocx(opts){
  await load(CDN.docxlib);const D=docx;const children=[];
@@ -476,19 +492,19 @@ async function genericOut(data,out,f){
  const rows=data.rows&&data.rows.length>1?data.rows:linesToRows(pages);
  const b=base(f.name);
  if(out==='txt')return[blobText(text,'text/plain'),b+'.txt'];
- if(out==='md')return[blobText('# '+b+'\n\n'+pages.map((l,i)=>'## صفحة '+(i+1)+'\n\n'+(Array.isArray(l)?l.join('\n\n'):l)).join('\n\n'),'text/markdown'),b+'.md'];
- if(out==='html')return[blobText(data.html?htmlDoc(b,data.html):htmlDoc(b,'<h1>'+esc(b)+'</h1>'+pages.map((l,i)=>'<h2>صفحة '+(i+1)+'</h2>'+(Array.isArray(l)?l:[l]).map(x=>'<p>'+esc(String(x))+'</p>').join('')).join('')),'text/html'),b+'.html'];
- if(out==='json')return[blobText(JSON.stringify({file:f.name,pages:pages.map((l,i)=>({page:i+1,lines:Array.isArray(l)?l:String(l).split('\n'),text:Array.isArray(l)?l.join('\n'):String(l)})),rows},null,2),'application/json'),b+'.json'];
+ if(out==='md')return[blobText(data.table?'# '+b+'\n\n'+rowsToMd(rows):'# '+b+'\n\n'+pages.map((l,i)=>'## صفحة '+(i+1)+'\n\n'+(Array.isArray(l)?l.join('\n\n'):l)).join('\n\n'),'text/markdown'),b+'.md'];
+ if(out==='html')return[blobText(data.table?rowsToHtml(rows,b):data.html?htmlDoc(b,data.html):htmlDoc(b,'<h1>'+esc(b)+'</h1>'+pages.map((l,i)=>'<h2>صفحة '+(i+1)+'</h2>'+(Array.isArray(l)?l:[l]).map(x=>'<p>'+esc(String(x))+'</p>').join('')).join('')),'text/html'),b+'.html'];
+ if(out==='json')return[blobText(JSON.stringify({file:f.name,pages:pages.map((l,i)=>({page:i+1,lines:Array.isArray(l)?l:String(l).split('\n'),text:Array.isArray(l)?l.join('\n'):String(l)})),rows:rows.map(r=>r.map(fmtCell))},null,2),'application/json'),b+'.json'];
  if(out==='csv')return[blobText(rowsToCsv(rows),'text/csv'),b+'.csv'];
- if(out==='xlsx')return rowsToXlsx(rows,b+'.xlsx');
- if(out==='docx')return docxOut({title:b,pages,pageTitles:pages.length>1,images:data.images},b+'.docx');
+ if(out==='xlsx')return rowsToXlsx(rows,b+'.xlsx',data.table?{rtl:!!data.rtl,filter:true,freeze:true}:{});
+ if(out==='docx')return data.table?docxOut({title:b,rows},b+'.docx'):docxOut({title:b,pages,pageTitles:pages.length>1,images:data.images},b+'.docx');
  if(out==='pdf')return[await textToPdf(text,b),b+'.pdf'];
  if(out==='zip'){
    await load(CDN.jszip);const zip=new JSZip();
    zip.file(b+'.txt',text);zip.file(b+'.md','# '+b+'\n\n'+text);
    zip.file(b+'.json',JSON.stringify({pages:pages.map((l,i)=>({page:i+1,text:Array.isArray(l)?l.join('\n'):String(l)}))},null,2));
    zip.file(b+'.csv',rowsToCsv(rows));
-   const[,,]=[];const x=await rowsToXlsx(rows,b+'.xlsx');zip.file(b+'.xlsx',x[0]);
+   const x=await rowsToXlsx(rows,b+'.xlsx',data.table?{rtl:!!data.rtl,filter:true,freeze:true}:{});zip.file(b+'.xlsx',x[0]);
    zip.file(b+'.docx',await makeDocx({title:b,pages,pageTitles:pages.length>1,images:data.images}));
    (data.images||[]).forEach((im,i)=>zip.file('images/'+(im.name||('image-'+(i+1)+'.png')),im.blob));
    return[await zip.generateAsync({type:'blob'}),b+'.zip'];
@@ -497,23 +513,233 @@ async function genericOut(data,out,f){
 }
 /* ---- PDF ---- */
 async function pdfOpen(f){await load(CDN.pdfjs);pdfjsLib.GlobalWorkerOptions.workerSrc=CDN.pdfworker;return pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise}
-async function pdfExtract(f){
- const pdf=await pdfOpen(f);const prog=$('prog');prog.style.display='block';const pages=[];
- for(let i=1;i<=pdf.numPages;i++){
-   const page=await pdf.getPage(i);const tc=await page.getTextContent();
-   const items=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str.trim(),x:x.transform[4],y:x.transform[5]}));
-   items.sort((a,b)=>b.y-a.y||a.x-b.x);
-   const rowObjs=[];
-   for(const it of items){
-     let r=rowObjs.find(r=>Math.abs(r.y-it.y)<3.5);
-     if(!r){r={y:it.y,cells:[]};rowObjs.push(r)}
-     r.cells.push(it);
+/* استخراج جداول PDF بمواضع الكلمات:
+   تجميع الأسطر حسب y، كشف سطر الترويسة المتكرر، كشف الأعمدة من الفواصل
+   البيضاء العمودية عبر كل الصفحات، ترتيب RTL للعربي، دمج الأسطر الملتفة،
+   تطبيع أشكال العرض العربية، وإبقاء الأرقام والتواريخ قيمًا حقيقية. */
+function normPdfText(s){
+ s=String(s||'').normalize('NFKC').replace(/ـ/g,'').replace(/\s+/g,' ').trim();
+ s=s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+ s=s.replace(/\)\s*([؀-ۿ][^()]*?)\s*\(/g,'($1)'); // )سابك( ← (سابك)
+ return s;
+}
+const PDF_NUM_RE=/^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/;
+const PDF_DATE_RE=/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/;
+function pdfCellValue(s){
+ const t=String(s==null?'':s).trim();if(!t)return'';
+ const dm=t.match(PDF_DATE_RE);
+ if(dm){
+   let d=+dm[1],m=+dm[2],y=+dm[3];if(y<100)y+=2000;
+   if(m>12&&d<=12){const tmp=d;d=m;m=tmp}
+   if(d>=1&&d<=31&&m>=1&&m<=12)return new Date(y,m-1,d);
+   return t;
+ }
+ if(PDF_NUM_RE.test(t)&&!/^0\d/.test(t)&&t.replace(/[^\d]/g,'').length<=15)
+   return parseFloat(t.replace(/,/g,''));
+ return t;
+}
+function pdfIsNum(s){return PDF_NUM_RE.test(String(s).trim())||PDF_DATE_RE.test(String(s).trim())}
+function pdfGroupLines(items,page){
+ const sorted=[...items].sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];
+ for(const it of sorted){
+   const tol=Math.max(2,0.45*(it.h||8));let line=null;
+   for(let i=lines.length-1;i>=0;i--){
+     if(lines[i].y-it.y>tol+2)break;
+     if(Math.abs(lines[i].y-it.y)<=tol){line=lines[i];break}
    }
-   const rows=rowObjs.map(r=>r.cells.sort((a,b)=>a.x-b.x).map(c=>c.s));
-   pages.push({page:i,rows,lines:rows.map(r=>r.join(' ')),text:rows.map(r=>r.join(' ')).join('\n')});
+   if(!line){line={page,y:it.y,items:[]};lines.push(line)}
+   line.items.push(it);
+   line.y=line.items.reduce((a,c)=>a+c.y,0)/line.items.length;
+ }
+ return lines.sort((a,b)=>b.y-a.y);
+}
+function pdfLineText(line,rtl){
+ const items=[...line.items].sort((a,b)=>rtl?b.x-a.x:a.x-b.x);
+ return items.map(i=>i.s).join(' ').replace(/\s+([:،؛.])/g,'$1').trim();
+}
+function pdfDetectTable(pageLines,rtl,pageWidth){
+ const all=[];pageLines.forEach(ls=>ls.forEach(l=>all.push(l)));
+ if(all.length<6)return null;
+ const sig=l=>l.items.map(i=>i.s).sort().join('|');
+ const sigPages=new Map();
+ all.forEach(l=>{const k=sig(l);if(!sigPages.has(k))sigPages.set(k,new Set());sigPages.get(k).add(l.page)});
+ const numPages=pageLines.length;
+ // سطر الترويسة: نصي، خلاياه كثيرة وممتدة، ويتكرر عبر الصفحات غالبًا
+ let header=null,headerScore=-1;
+ for(const l of all){
+   if(l.items.length<3)continue;
+   const nonNum=l.items.filter(i=>!pdfIsNum(i.s)).length;
+   if(nonNum<l.items.length*0.6)continue;
+   const below=pageLines[l.page-1].filter(x=>x.y<l.y-3&&x.items.length>=3).length;
+   if(below<5)continue;
+   const width=Math.max(...l.items.map(i=>i.x+i.w))-Math.min(...l.items.map(i=>i.x));
+   const rep=sigPages.get(sig(l)).size;
+   const score=l.items.length*3+width/25+rep*2+(rep>=2?30:0);
+   if(score>headerScore){headerScore=score;header=l}
+ }
+ if(!header)return null;
+ const headerSig=sig(header);
+ const headerPages=sigPages.get(headerSig);
+ const repThresh=Math.max(3,Math.ceil(headerPages.size*0.4));
+ // أسطر البيانات: تحت الترويسة في صفحاتها، دون الأسطر المتكررة (ترويسة/تذييل الصفحة)
+ const dataLines=[];
+ for(const l of all){
+   if(headerPages.size>=2&&!headerPages.has(l.page))continue;
+   const hLine=pageLines[l.page-1].find(x=>sig(x)===headerSig);
+   const hy=hLine?hLine.y:header.y;
+   if(l.y>=hy-3)continue;
+   if(sig(l)===headerSig)continue;
+   if(headerPages.size>=3&&sigPages.get(sig(l)).size>=repThresh)continue;
+   dataLines.push(l);
+ }
+ if(dataLines.length<5)return null;
+ // مسافة الصفوف المعتادة لتمييز الأسطر الملتفة (تكملة خلية) من الصفوف الجديدة
+ const dys=[];
+ for(let i=1;i<dataLines.length;i++){
+   const a=dataLines[i-1],b=dataLines[i];
+   if(a.page===b.page&&a.items.length>=3&&b.items.length>=3)dys.push(a.y-b.y);
+ }
+ dys.sort((a,b)=>a-b);
+ const pitch=dys.length?dys[Math.floor(dys.length/2)]:14;
+ const mainLines=[],seq=[]; // seq: {line,cont}
+ let prevMain=null;
+ for(const l of dataLines){
+   // سطر ملتّف: عناصر قليلة وأقرب للصف السابق من مسافة الصفوف المعتادة،
+   // وقد يحمل رقمًا داخل نص الخلية (مثل بقية اسم صنف إنجليزي)
+   const isCont=prevMain&&l.items.length<=3&&!l.items.some(i=>PDF_DATE_RE.test(i.s))&&
+     (l.page!==prevMain.page||(prevMain.y-l.y)<pitch*0.8);
+   if(isCont)seq.push({line:l,cont:true});
+   else if(l.items.length>=2){seq.push({line:l,cont:false});mainLines.push(l);prevMain=l}
+   else if(prevMain)seq.push({line:l,cont:true});
+ }
+ if(mainLines.length<5)return null;
+ // كشف الأعمدة: إسقاط التغطية على محور x، والفواصل حيث التغطية شبه معدومة
+ const W=Math.ceil(pageWidth)+2;
+ const cov=new Array(W).fill(0);
+ for(const l of mainLines){
+   const covered=new Set();
+   for(const it of l.items)
+     for(let x=Math.max(0,Math.floor(it.x));x<Math.min(W,Math.ceil(it.x+it.w));x++)covered.add(x);
+   covered.forEach(x=>cov[x]++);
+ }
+ let thresh=Math.max(2,Math.ceil(mainLines.length*0.015)),segs=[];
+ for(let attempt=0;attempt<6;attempt++){
+   segs=[];let start=null;
+   for(let x=0;x<W;x++){
+     if(cov[x]>thresh&&start===null)start=x;
+     if(cov[x]<=thresh&&start!==null){segs.push({x0:start,x1:x-1});start=null}
+   }
+   if(start!==null)segs.push({x0:start,x1:W-1});
+   segs=segs.filter(sg=>sg.x1-sg.x0>=2);
+   if(segs.length<=25)break;
+   thresh*=2;
+ }
+ if(segs.length<3||segs.length>30)return null;
+ segs.forEach(sg=>sg.cx=(sg.x0+sg.x1)/2);
+ segs.sort((a,b)=>rtl?b.cx-a.cx:a.cx-b.cx);
+ const colOf=it=>{
+   const anchor=rtl?it.x+it.w-0.5:it.x+0.5;let best=0,bd=1e9;
+   segs.forEach((sg,i)=>{
+     const d=anchor<sg.x0?sg.x0-anchor:anchor>sg.x1?anchor-sg.x1:0;
+     if(d<bd){bd=d;best=i}
+   });
+   return best;
+ };
+ const joinItems=items=>[...items].sort((a,b)=>rtl?b.x-a.x:a.x-b.x).map(i=>i.s).join(' ').trim();
+ let rows=[];
+ for(const {line,cont} of seq){
+   const cells=Array.from({length:segs.length},()=>[]);
+   line.items.forEach(it=>cells[colOf(it)].push(it));
+   const vals=cells.map(c=>c.length?joinItems(c):'');
+   if(cont&&rows.length){
+     const prev=rows[rows.length-1];
+     vals.forEach((v,i)=>{if(v)prev[i]=prev[i]?prev[i]+' '+v:v});
+   }else rows.push(vals);
+ }
+ rows=rows.filter(r=>r.some(v=>v));
+ if(rows.length<5)return null;
+ // دمج الأعمدة شبه الفارغة في جارتها حتى لا تضيع بياناتها
+ for(let i=segs.length-1;i>=0;i--){
+   const occ=rows.filter(r=>r[i]).length;
+   if(occ>=Math.max(2,rows.length*0.01)||segs.length<=3)continue;
+   const j=i>0?i-1:i+1;
+   rows.forEach(r=>{if(r[i])r[j]=r[j]?r[j]+' '+r[i]:r[i]});
+   rows.forEach(r=>r.splice(i,1));segs.splice(i,1);
+ }
+ const ncols=segs.length;
+ const filled=rows.reduce((a,r)=>a+r.filter(v=>v).length,0)/(rows.length*ncols);
+ if(filled<0.3)return null;
+ // إحصاءات الأعمدة لتعيين عناوين الترويسة على الأعمدة الصحيحة
+ const stats=segs.map((sg,i)=>{
+   const vals=rows.map(r=>r[i]).filter(v=>v);
+   return{
+     num:vals.length?vals.filter(v=>pdfIsNum(v)).length/vals.length:0,
+     date:vals.length?vals.filter(v=>PDF_DATE_RE.test(v)).length/vals.length:0,
+     distinct:new Set(vals).size,cx:sg.cx
+   };
+ });
+ const labels=Array(ncols).fill('');
+ const pairs=[];
+ for(const it of header.items){
+   const cx=it.x+it.w/2;
+   const numLabel=/كود|رقم|رمز|كمية|سعر|مبلغ|قيمة|عدد|نسبة|تاريخ/.test(it.s);
+   const txtLabel=/اسم|جهة|وصف|بيان|عنوان|نوع|حالة/.test(it.s);
+   const dateLabel=/تاريخ/.test(it.s);
+   segs.forEach((sg,i)=>{
+     let score=-Math.abs(cx-sg.cx)/10;
+     if(numLabel)score+=stats[i].num>0.7?40:stats[i].num<0.3?-40:0;
+     if(txtLabel)score+=stats[i].num<0.5?25:-15;
+     if(dateLabel)score+=stats[i].date>0.5?40:-20;
+     pairs.push({label:it.s,col:i,score});
+   });
+ }
+ pairs.sort((a,b)=>b.score-a.score);
+ const usedLabels=new Set();
+ for(const pr of pairs){
+   if(labels[pr.col]||usedLabels.has(pr.label)||pr.score<-60)continue;
+   labels[pr.col]=pr.label;usedLabels.add(pr.label);
+ }
+ // تسميات مستنتجة بحذر للأعمدة بلا عنوان: اسم X بجانب كود X، ورمز X بجانب رقم X
+ for(let i=0;i<ncols;i++){
+   if(labels[i])continue;
+   const prev=labels[i-1]||'';
+   if(/^كود\s+/.test(prev)&&stats[i].num<0.5)labels[i]='اسم '+prev.replace(/^كود\s+/,'');
+   else if(/^رقم\s+/.test(prev)&&stats[i].num>0.9&&stats[i].distinct<=5)labels[i]='رمز '+prev.replace(/^رقم\s+/,'');
+ }
+ const unnamed=labels.filter(l=>!l).length;
+ for(let i=0;i<ncols;i++)if(!labels[i])labels[i]=unnamed>1?'عمود '+(i+1)+' (بدون عنوان)':'عمود بدون عنوان';
+ return{header:labels,rows:rows.map(r=>r.map(pdfCellValue)),rtl};
+}
+async function pdfExtract(f){
+ const pdf=await pdfOpen(f);const prog=$('prog');prog.style.display='block';
+ const pages=[],pageLines=[];let rtlVotes=0,ltrVotes=0,pageWidth=612;
+ for(let i=1;i<=pdf.numPages;i++){
+   const page=await pdf.getPage(i);const vp=page.getViewport({scale:1});
+   pageWidth=Math.max(pageWidth,vp.width);
+   const tc=await page.getTextContent();
+   const items=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>({
+     s:normPdfText(x.str),x:x.transform[4],y:x.transform[5],
+     w:x.width||0,h:x.height||Math.abs(x.transform[3])||8,dir:x.dir
+   })).filter(x=>x.s);
+   // الاتجاه يُحسب من العناصر ذات الحروف فقط، فالأرقام والتواريخ لا تصوّت
+   items.forEach(it=>{
+     if(/[؀-ۿ]/.test(it.s))rtlVotes++;
+     else if(/[A-Za-z]/.test(it.s))ltrVotes++;
+   });
+   const lines=pdfGroupLines(items,i);
+   pageLines.push(lines);
    prog.value=i/pdf.numPages*100;setStatus('أقرأ الصفحة '+i+' من '+pdf.numPages+'…');
  }
- prog.style.display='none';return{pdf,pages};
+ const rtl=rtlVotes>=ltrVotes;
+ pageLines.forEach((lines,idx)=>{
+   const texts=lines.map(l=>pdfLineText(l,rtl)).filter(Boolean);
+   pages.push({page:idx+1,lines:texts,text:texts.join('\n'),
+     rows:lines.map(l=>[...l.items].sort((a,b)=>rtl?b.x-a.x:a.x-b.x).map(it=>it.s))});
+ });
+ prog.style.display='none';
+ let table=null;
+ try{table=pdfDetectTable(pageLines,rtl,pageWidth)}catch(e){table=null}
+ return{pdf,pages,table,rtl};
 }
 async function pdfRenderBlob(pdf,i,scale,type,q){
  const page=await pdf.getPage(i);const vp=page.getViewport({scale});
@@ -561,16 +787,20 @@ async function convertPdf(f,out){
    prog.style.display='none';
    return[new Blob([await doc.save()],{type:'application/pdf'}),b+'-compressed.pdf'];
  }
- const{pdf,pages}=await pdfExtract(f);
- const maxCols=Math.max(1,...pages.flatMap(p=>p.rows.map(r=>r.length)));
- const rows=[['الصفحة',...Array.from({length:maxCols},(_,i)=>'عمود '+(i+1))]];
- pages.forEach(p=>p.rows.forEach(r=>rows.push([p.page,...r])));
- const data={pages:pages.map(p=>p.lines),rows};
+ const{pdf,pages,table,rtl}=await pdfExtract(f);
+ let rows;
+ if(table)rows=[table.header,...table.rows];
+ else{
+   const maxCols=Math.max(1,...pages.flatMap(p=>p.rows.map(r=>r.length)));
+   rows=[['الصفحة',...Array.from({length:maxCols},(_,i)=>'عمود '+(i+1))]];
+   pages.forEach(p=>p.rows.forEach(r=>rows.push([p.page,...r])));
+ }
+ const data={pages:pages.map(p=>p.lines),rows,table:!!table,rtl};
  if(out==='zip'){
    await load(CDN.jszip);const zip=new JSZip();
    zip.file(b+'.txt',pages.map(p=>'----- صفحة '+p.page+' -----\n'+p.text).join('\n\n'));
-   zip.file(b+'.csv',rowsToCsv(rows));zip.file(b+'.json',JSON.stringify({pages},null,2));
-   const x=await rowsToXlsx(rows,b+'.xlsx');zip.file(b+'.xlsx',x[0]);
+   zip.file(b+'.csv',rowsToCsv(rows));zip.file(b+'.json',JSON.stringify({pages,rows:rows.map(r=>r.map(fmtCell))},null,2));
+   const x=await rowsToXlsx(rows,b+'.xlsx',table?{rtl,filter:true,freeze:true}:{});zip.file(b+'.xlsx',x[0]);
    zip.file(b+'.docx',await makeDocx({title:b,pages:pages.map(p=>p.lines),pageTitles:true}));
    prog.style.display='block';
    for(let i=1;i<=pdf.numPages;i++){zip.file('pages/page-'+String(i).padStart(3,'0')+'.png',await pdfRenderBlob(pdf,i,1.6,'image/png'));prog.value=i/pdf.numPages*100;setStatus('أصوّر الصفحة '+i+' من '+pdf.numPages+'…')}
